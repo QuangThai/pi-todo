@@ -10,7 +10,7 @@
  *
  * - The model. A scripted provider is registered through the documented
  *   `pi.registerProvider({ streamSimple })` API, so pi builds the request for
- *   real and hands us the exact `Context` it would have sent. That makes the stub
+ *   real and hands us the exact transcript it would have sent. That makes the stub
  *   the best available observation point: assertions below read the real system
  *   prompt and the real message list.
  * - The terminal. There is no TTY in a test runner, so `uiContext` is a recorder
@@ -21,8 +21,12 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AssistantMessage, Context, Model } from "@earendil-works/pi-ai";
-import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
+import type { AssistantMessage, JsonObject, Model, TranscriptContext } from "@earendil-works/pi-ai";
+import {
+  createAssistantMessageEventStream,
+  getCurrentSystemPrompt,
+  getCurrentTools,
+} from "@earendil-works/pi-ai";
 import {
   createAgentSession,
   DefaultResourceLoader,
@@ -47,7 +51,7 @@ type ScriptedTurn = {
 
 interface RecordedRequest {
   systemPrompt: string;
-  messages: Context["messages"];
+  messages: TranscriptContext["messages"];
   toolNames: string[];
 }
 
@@ -68,14 +72,16 @@ const identityTheme = {
 
 function scriptedStream(
   model: Model<string>,
-  context: Context,
+  context: TranscriptContext,
   script: ScriptedTurn[],
   record: (r: RecordedRequest) => void,
 ) {
+  // Pi 1.x carries the prompt and the tool declarations in the transcript's
+  // system messages; replay them the way a provider does.
   record({
-    systemPrompt: context.systemPrompt ?? "",
+    systemPrompt: getCurrentSystemPrompt(context.messages),
     messages: structuredClone(context.messages),
-    toolNames: (context.tools ?? []).map((tool) => tool.name),
+    toolNames: getCurrentTools(context.messages).map((tool) => tool.name),
   });
 
   // An exhausted script ends the run with plain text instead of hanging.
@@ -115,7 +121,7 @@ function scriptedStream(
         type: "toolCall" as const,
         id: `e2e-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`,
         name: call.name,
-        arguments: call.args as Record<string, unknown>,
+        arguments: call.args as JsonObject,
       };
       output.content.push(toolCall);
       const contentIndex = output.content.length - 1;
@@ -608,6 +614,8 @@ describe("real pi runtime: prompt and context economy", () => {
     }
 
     expect(harness.requests.length).toBeGreaterThanOrEqual(prompts.length);
+    // An empty prompt would make every turn trivially equal; read it for real.
+    expect(harness.requests[0].systemPrompt).toContain("todo_write");
     const unique = new Set(harness.requests.map((r) => r.systemPrompt));
     expect(unique.size).toBe(1);
   });
@@ -630,6 +638,7 @@ describe("real pi runtime: prompt and context economy", () => {
     await harness.session.prompt("audit this whole repository and report what needs optimising");
 
     const { systemPrompt, messages } = harness.requests[0];
+    expect(systemPrompt).toContain("todo_write");
     expect(systemPrompt).not.toContain("system-reminder");
     const last = messages.at(-1) as { role: string; content: Array<{ type: string; text: string }> };
     expect(last.role).toBe("user");
