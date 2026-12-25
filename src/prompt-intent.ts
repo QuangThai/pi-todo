@@ -7,7 +7,7 @@
  *   (empty list) needs a separate, prompt-aware path.
  * - We never invent todo items from chat; we only nudge.
  *
- * These nudges are delivered as a transient tail message from the `context`
+ * These nudges are delivered as a transient tail message from the `context_with_system`
  * event, never by editing the system prompt — see prompt.ts for why.
  *
  * Bias: only nudge for clearly multi-step work; default to unknown for

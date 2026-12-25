@@ -13,7 +13,7 @@
  *    and the provider caches that prefix, so a system prompt that changes shape
  *    between user turns invalidates the cached history every time it flips.
  *    Per-turn, situational text belongs in a tail message injected from the
- *    `context` event (see prompt-intent.ts), never in the system prompt.
+ *    `context_with_system` event (see prompt-intent.ts), never in the system prompt.
  */
 
 export const TODOWRITE_DESCRIPTION = `Create and maintain the session task list. Progress is shown in a live overlay above the editor.

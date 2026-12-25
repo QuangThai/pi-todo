@@ -4,7 +4,7 @@
  * Everything here except the model is pi's own code: the real extension loader
  * (jiti, loading `src/index.ts` exactly as `pi install` would), the real tool
  * registry and agent loop, the real session store and branch replay, the real
- * `context`/`before_agent_start` dispatch, and the real `ctx.ui` plumbing.
+ * `context_with_system`/`before_agent_start` dispatch, and the real `ctx.ui` plumbing.
  *
  * Only two things are doubles, and both are unavoidable rather than convenient:
  *
@@ -644,6 +644,26 @@ describe("real pi runtime: prompt and context economy", () => {
     expect(last.role).toBe("user");
     expect(last.content[0].text).toContain("<system-reminder>");
     expect(last.content[0].text).toContain("consider creating a todo list");
+  });
+
+  it("keeps the cached prefix intact when nudging after a mid-session tool change", async () => {
+    // A tool change is stored as a system message inside the conversation. The
+    // nudge must be a pure append, or that message moves and the prefix is lost.
+    harness = await startHarness();
+    const { session, script, requests } = harness;
+    script.push({ text: "ack" });
+    await session.prompt("hi");
+    session.setActiveToolsByName(session.getActiveToolNames().filter((name) => name !== "e2e_noop"));
+    script.push({ text: "ack" });
+    await session.prompt("hey");
+    script.push({ text: "ack" });
+    await session.prompt("audit this whole repository and report what needs optimising");
+
+    const [, before, nudged] = requests;
+    // Without a mid-conversation system message this test would prove nothing.
+    expect(before.messages.slice(1).some((m) => (m as { role: string }).role === "system")).toBe(true);
+    expect(JSON.stringify(nudged.messages.at(-1))).toContain("consider creating a todo list");
+    expect(nudged.messages.slice(0, before.messages.length)).toEqual(before.messages);
   });
 
   it("injects the idle reminder once open work goes untouched, then re-arms it", async () => {

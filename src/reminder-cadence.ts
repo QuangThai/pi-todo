@@ -80,7 +80,7 @@ export function evaluateToolResult(
 }
 
 /**
- * Drain the pending reminder when `context` fires.
+ * Drain the pending reminder when `context_with_system` fires.
  *
  * Re-bases the window on the current turn, which both prevents a second
  * injection for the same window and schedules the next one an interval later.

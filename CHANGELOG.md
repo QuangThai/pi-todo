@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Reminders no longer rewrite the cached prefix after a mid-session tool or
+  prompt change.** They are now appended from pi's `context_with_system` event;
+  changing the list from `context` made pi fold mid-conversation system messages
+  into the head. Pi releases before 0.87.0 do not have this event, so reminders do
+  not fire there; the tools, commands and overlay do not depend on it.
+- Runs started by another extension, which carry no user prompt, are skipped
+  explicitly instead of being classified as an empty prompt.
+
+### Changed
+
+- Development and CI now run against pi 1.11.0.
+
 ## 0.7.0 (2026-09-12)
 
 A repo-wide audit against pi's extension docs. Two user-visible bugs, one

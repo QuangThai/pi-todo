@@ -6,7 +6,7 @@
  * Overlay:  "Updated Plan" tree with [ ]/[•]/[✓]/[×] above the editor
  * State:    toolResult details + custom entry, replayed from the session branch
  * Nudges:   idle cadence and cold-start reminders, injected as a transient tail
- *           message from the `context` event
+ *           message from the `context_with_system` event
  *
  * The system prompt is never modified per turn. pi renders tools -> system ->
  * messages and the provider caches that prefix, so a system prompt that changes
@@ -16,7 +16,7 @@
  */
 
 import type {
-  ContextEvent,
+  ContextWithSystemEvent,
   ExtensionAPI,
   ExtensionContext,
   ExtensionUIContext,
@@ -55,8 +55,8 @@ function isStaleCtxError(e: unknown): boolean {
   return /stale after session replacement/i.test(String(e));
 }
 
-/** Message list as pi hands it to the `context` event. */
-type ContextMessages = ContextEvent["messages"];
+/** Full transcript, system messages included, as pi hands it to `context_with_system`. */
+type ContextMessages = ContextWithSystemEvent["messages"];
 
 function injectReminderMessage(messages: ContextMessages, text: string): { messages: ContextMessages } {
   const reminder: ContextMessages[number] = {
@@ -123,8 +123,9 @@ export default function (pi: ExtensionAPI): void {
 
   // Queue a one-shot nudge. The system prompt is intentionally left untouched.
   pi.on("before_agent_start", async (event) => {
-    if (!nudgesEnabled) return;
-    const prompt = typeof event.prompt === "string" ? event.prompt : "";
+    // Runs started by another extension carry no user prompt to classify.
+    if (!nudgesEnabled || event.messageType === "custom") return;
+    const prompt = event.prompt;
     const todos = getTodos();
     const open = hasOpenTodos(todos);
     const kind = classifyPrompt(prompt).kind;
@@ -187,7 +188,11 @@ export default function (pi: ExtensionAPI): void {
 
   // Transient injection for one LLM call — not persisted in the session store.
   // Intent nudge (cold start / user-said-done) takes priority over idle cadence.
-  pi.on("context", async (event) => {
+  //
+  // `context_with_system`, not `context`: when a `context` handler changes the list,
+  // pi folds mid-conversation system messages (tool or prompt changes) into the head,
+  // which rewrites the cached prefix. Appending to the full transcript keeps it intact.
+  pi.on("context_with_system", async (event) => {
     if (!nudgesEnabled) return;
     if (pendingIntentNudge) {
       const text = pendingIntentNudge;

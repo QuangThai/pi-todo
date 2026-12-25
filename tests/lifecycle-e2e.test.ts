@@ -96,7 +96,7 @@ describe("extension lifecycle E2E", () => {
     });
     await host.emit("tool_execution_end", { toolName: "todo_update", isError: false });
 
-    const contextResults = await host.emit("context", { messages: [] });
+    const contextResults = await host.emit("context_with_system", { messages: [] });
     expect(contextResults).toEqual([undefined]);
   });
 
@@ -127,7 +127,7 @@ describe("extension lifecycle E2E", () => {
       result: rejected,
     });
 
-    const [injected] = (await host.emit("context", { messages: [] })) as Array<
+    const [injected] = (await host.emit("context_with_system", { messages: [] })) as Array<
       { messages: Array<{ content: Array<{ text: string }> }> } | undefined
     >;
     expect(injected).toBeDefined();
